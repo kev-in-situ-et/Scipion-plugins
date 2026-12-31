@@ -25,3 +25,9 @@ Optional override in `~/.config/scipion/scipion.conf`:
 ```ini
 PYTOM_ENV_BIN = /path/to/conda/envs/pytom_tm/bin
 ```
+
+## Documentation & References
+
+- **pytom-match-pick Documentation:** https://sbc-utrecht.github.io/pytom-match-pick/
+- **Source Repository:** https://github.com/SBC-Utrecht/pytom-match-pick
+- **Reference:** Chaillet, M. L., Roet, S., Veltkamp, R. C., & Förster, F. (2025). *pytom-match-pick: A tophat-transform constraint for automated classification in template matching.* Journal of Structural Biology: X, 11, 100125. https://doi.org/10.1016/j.yjsbx.2025.100125

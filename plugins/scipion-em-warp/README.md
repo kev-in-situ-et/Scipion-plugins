@@ -26,3 +26,10 @@ Optional override in `~/.config/scipion/scipion.conf`:
 ```ini
 WARP_ENV_BIN = /path/to/conda/envs/warp-2.0.0/bin
 ```
+
+## Documentation & References
+
+- **WarpTools / M Documentation:** https://warpem.github.io/warp/
+- **Source Repository:** https://github.com/warpem/warp
+- **Warp:** Tegunov, D., & Cramer, P. (2019). *Real-time cryo-electron microscopy data preprocessing with Warp.* Nature Methods, 16(11), 1146–1152. https://doi.org/10.1038/s41592-019-0580-y
+- **M:** Tegunov, D., Xue, L., Dienemann, C., Cramer, P., & Mahamid, J. (2021). *Multi-particle cryo-EM refinement with M visualizes ribosome-antibiotic complex at 3.5 Å in cells.* Nature Methods, 18(2), 186–193. https://doi.org/10.1038/s41592-020-01054-7

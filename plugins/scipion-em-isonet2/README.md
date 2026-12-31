@@ -22,3 +22,9 @@ Optional overrides in `~/.config/scipion/scipion.conf`:
 ISONET2_HOME = /path/to/IsoNet2
 ISONET2_ENV_ACTIVATION = export PYTHONNOUSERSITE=1 && source /path/to/conda/etc/profile.d/conda.sh && conda activate isonet2
 ```
+
+## Documentation & References
+
+- **IsoNet2 Repository & Guide:** https://github.com/IsoNet-cryoET/IsoNet2
+- **IsoNet2 Preprint:** Liu, Y.-T., Fan, H., Jih, J., Tran, L., Zhang, X., & Zhou, Z. H. (2025). *IsoNet2 determines cellular structures at submolecular resolution without averaging.* bioRxiv. https://doi.org/10.64898/2025.12.09.693325
+- **Original IsoNet:** Liu, Y.-T., Zhang, H., Wang, H., Tao, C.-L., Bi, G.-Q., & Zhou, Z. H. (2022). *Isotropic reconstruction for electron tomography with deep learning.* Nature Communications, 13, 6482. https://doi.org/10.1038/s41467-022-33957-8

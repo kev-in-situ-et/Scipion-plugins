@@ -47,3 +47,10 @@ MORPHOMETRICS_HOME = /path/to/surface_morphometrics
 MORPHOMETRICS_ENV_BIN = /path/to/conda/envs/morphometrics/bin
 PARAVIEW_BIN = /path/to/paraview
 ```
+
+## Documentation & References
+
+- **Surface Morphometrics Repository & Quantifications Guide:** https://github.com/GrotjahnLab/surface_morphometrics
+- **PyCurv Repository:** https://github.com/kalemaria/pycurv
+- **Surface Morphometrics:** Barad, B. A., Medina, M., Fuentes, D., Wiseman, R. L., & Grotjahn, D. A. (2023). *Quantifying organellar ultrastructure in cryo-electron tomography using a surface morphometrics pipeline.* Journal of Cell Biology, 222(4), e202204093. https://doi.org/10.1083/jcb.202204093
+- **PyCurv:** Salfer, M., Collado, J. F., Baumeister, W., Fernández-Busnadiego, R., & Martínez-Sánchez, A. (2020). *Reliable estimation of membrane curvature for cryo-electron tomography.* PLOS Computational Biology, 16(8), e1007962. https://doi.org/10.1371/journal.pcbi.1007962

@@ -26,3 +26,9 @@ Optional overrides in `~/.config/scipion/scipion.conf`:
 EASYMODE_ENV_ACTIVATION = source /path/to/conda/etc/profile.d/conda.sh && conda activate easymode_env
 EASYMODE_ENV_BIN = /path/to/conda/envs/easymode_env/bin
 ```
+
+## Documentation & References
+
+- **EasyMode Documentation:** https://mgflast.github.io/easymode/
+- **Source Repository:** https://github.com/mgflast/easymode
+- **Reference:** So-Last, M. G. F., Burt, A., Hale, T., & Allegretti, M. (2026). *Easymode: general pretrained networks for cellular cryo-ET enable flexible approaches to subtomogram averaging.* bioRxiv. https://doi.org/10.64898/2026.05.19.726344

@@ -8,13 +8,13 @@ Each plugin lives in its own self-contained package under `plugins/` so users ca
 
 ## Available Plugins
 
-| Plugin | Protocols Included | Upstream Tool |
-| :--- | :--- | :--- |
-| **[`scipion-em-warp`](plugins/scipion-em-warp)** | **M High-Resolution Refinement**, Import M Results, Tilt-Series Motion & CTF, Tomo Reconstruction, Template Matching, Export Tomo Particles, Deconvolution (Tomo / TS / Mics), SPA Motion Correction | [WarpTools / M](https://warpem.github.io/warp/) |
-| **[`scipion-em-pytom`](plugins/scipion-em-pytom)** | Create Template, Create Mask, **Match Template** (with ROC estimation & auto `--volume-split`), **Mask-Guided Sparse Match Template**, Extract Candidates, Clean Duplicates | [pytom-match-pick](https://github.com/SBC-Utrecht/pytom-match-pick) |
-| **[`scipion-em-easymode`](plugins/scipion-em-easymode)** | Denoise, Segment, Clean Membrane, Merge Masks, Merge Segmentations, Split Pieces (+ ChimeraX viewers) | [EasyMode](https://github.com/mgflast/easymode) |
-| **[`scipion-em-isonet2`](plugins/scipion-em-isonet2)** | Train & Restore (single-GPU denoising + missing-wedge restoration), Predict with Pretrained Model | [IsoNet2](https://github.com/IsoNet-cryoET/IsoNet2) |
-| **[`scipion-em-morphometrics`](plugins/scipion-em-morphometrics)** | Segmentation to Meshes, Curvature Calculation (`pycurv`), Morphometrics Stats + Built-in VTK / ParaView / ChimeraX `.vtp` Viewer | [surface_morphometrics](https://github.com/GrotjahnLab/surface_morphometrics) |
+| Plugin | Protocols Included | Upstream Docs & Source | Original Reference(s) |
+| :--- | :--- | :--- | :--- |
+| **[`scipion-em-warp`](plugins/scipion-em-warp)** | **M High-Resolution Refinement**, Import M Results, Tilt-Series Motion & CTF, Tomo Reconstruction, Template Matching, Export Tomo Particles, Deconvolution (Tomo / TS / Mics), SPA Motion Correction | [Docs](https://warpem.github.io/warp/) · [GitHub](https://github.com/warpem/warp) | [Tegunov & Cramer (2019)](https://doi.org/10.1038/s41592-019-0580-y) · [Tegunov et al. (2021)](https://doi.org/10.1038/s41592-020-01054-7) |
+| **[`scipion-em-pytom`](plugins/scipion-em-pytom)** | Create Template, Create Mask, **Match Template** (with ROC estimation & auto `--volume-split`), **Mask-Guided Sparse Match Template**, Extract Candidates, Clean Duplicates | [Docs](https://sbc-utrecht.github.io/pytom-match-pick/) · [GitHub](https://github.com/SBC-Utrecht/pytom-match-pick) | [Chaillet et al. (2025)](https://doi.org/10.1016/j.yjsbx.2025.100125) |
+| **[`scipion-em-easymode`](plugins/scipion-em-easymode)** | Denoise, Segment, Clean Membrane, Merge Masks, Merge Segmentations, Split Pieces (+ ChimeraX viewers) | [Docs](https://mgflast.github.io/easymode/) · [GitHub](https://github.com/mgflast/easymode) | [So-Last et al. (2026)](https://doi.org/10.64898/2026.05.19.726344) |
+| **[`scipion-em-isonet2`](plugins/scipion-em-isonet2)** | Train & Restore (single-GPU denoising + missing-wedge restoration), Predict with Pretrained Model | [GitHub](https://github.com/IsoNet-cryoET/IsoNet2) | [Liu et al. (2025)](https://doi.org/10.64898/2025.12.09.693325) · [IsoNet1 (2022)](https://doi.org/10.1038/s41467-022-33957-8) |
+| **[`scipion-em-morphometrics`](plugins/scipion-em-morphometrics)** | Segmentation to Meshes, Curvature Calculation (`pycurv`), Morphometrics Stats + Built-in VTK / ParaView / ChimeraX `.vtp` Viewer | [GitHub](https://github.com/GrotjahnLab/surface_morphometrics) · [PyCurv](https://github.com/kalemaria/pycurv) | [Barad et al. (2023)](https://doi.org/10.1083/jcb.202204093) · [Salfer et al. (2020)](https://doi.org/10.1371/journal.pcbi.1007962) |
 
 ---
 
@@ -85,6 +85,26 @@ PARAVIEW_BIN = /path/to/paraview  # optional; built-in VTK & ChimeraX viewers wo
 ```
 
 See each plugin's own `README.md` inside `plugins/<plugin-name>/` for detailed protocol descriptions and prerequisite setup.
+
+---
+
+## Original Software Documentation & References
+
+For full parameter explanations, tutorials, and theoretical background, please consult the original software documentation and cite the corresponding manuscripts:
+
+- **WarpTools & M** — [Documentation](https://warpem.github.io/warp/) | [GitHub](https://github.com/warpem/warp)
+  - Tegunov, D., & Cramer, P. (2019). *Real-time cryo-electron microscopy data preprocessing with Warp.* Nature Methods, 16(11), 1146–1152. https://doi.org/10.1038/s41592-019-0580-y
+  - Tegunov, D., Xue, L., Dienemann, C., Cramer, P., & Mahamid, J. (2021). *Multi-particle cryo-EM refinement with M visualizes ribosome-antibiotic complex at 3.5 Å in cells.* Nature Methods, 18(2), 186–193. https://doi.org/10.1038/s41592-020-01054-7
+- **PyTom Template Matching (`pytom-match-pick`)** — [Documentation](https://sbc-utrecht.github.io/pytom-match-pick/) | [GitHub](https://github.com/SBC-Utrecht/pytom-match-pick)
+  - Chaillet, M. L., Roet, S., Veltkamp, R. C., & Förster, F. (2025). *pytom-match-pick: A tophat-transform constraint for automated classification in template matching.* Journal of Structural Biology: X, 11, 100125. https://doi.org/10.1016/j.yjsbx.2025.100125
+- **EasyMode** — [Documentation](https://mgflast.github.io/easymode/) | [GitHub](https://github.com/mgflast/easymode)
+  - So-Last, M. G. F., Burt, A., Hale, T., & Allegretti, M. (2026). *Easymode: general pretrained networks for cellular cryo-ET enable flexible approaches to subtomogram averaging.* bioRxiv. https://doi.org/10.64898/2026.05.19.726344
+- **IsoNet2** — [GitHub & Tutorials](https://github.com/IsoNet-cryoET/IsoNet2)
+  - Liu, Y.-T., Fan, H., Jih, J., Tran, L., Zhang, X., & Zhou, Z. H. (2025). *IsoNet2 determines cellular structures at submolecular resolution without averaging.* bioRxiv. https://doi.org/10.64898/2025.12.09.693325
+  - Liu, Y.-T., Zhang, H., Wang, H., Tao, C.-L., Bi, G.-Q., & Zhou, Z. H. (2022). *Isotropic reconstruction for electron tomography with deep learning.* Nature Communications, 13, 6482. https://doi.org/10.1038/s41467-022-33957-8
+- **Surface Morphometrics & PyCurv** — [surface_morphometrics GitHub](https://github.com/GrotjahnLab/surface_morphometrics) | [PyCurv GitHub](https://github.com/kalemaria/pycurv)
+  - Barad, B. A., Medina, M., Fuentes, D., Wiseman, R. L., & Grotjahn, D. A. (2023). *Quantifying organellar ultrastructure in cryo-electron tomography using a surface morphometrics pipeline.* Journal of Cell Biology, 222(4), e202204093. https://doi.org/10.1083/jcb.202204093
+  - Salfer, M., Collado, J. F., Baumeister, W., Fernández-Busnadiego, R., & Martínez-Sánchez, A. (2020). *Reliable estimation of membrane curvature for cryo-electron tomography.* PLOS Computational Biology, 16(8), e1007962. https://doi.org/10.1371/journal.pcbi.1007962
 
 ---
 
