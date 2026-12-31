@@ -301,13 +301,11 @@ def _build_scene(poly, mesh_path, requested_array="auto", cmap_name="viridis", b
             arr_label = f"{name} [{lo:.3g}, {hi:.3g}] ({cmap})"
 
         hud = (
-            f"{os.path.basename(mesh_path)} | {arr_label}
-"
+            f"{os.path.basename(mesh_path)} | {arr_label}\n"
             f"[s] Save transparent PNG  [n/p] Array  [m] Colormap  [b] BG:{bg_key}  [c] Colorbar  [h] Hide HUD"
         )
         if state["status_msg"]:
-            hud += f"
-{state['status_msg']}"
+            hud += f"\n{state['status_msg']}"
         title_actor.SetInput(hud)
         title_actor.SetVisibility(1 if state["show_hud"] else 0)
 
