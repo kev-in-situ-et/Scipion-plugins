@@ -7,6 +7,6 @@ setup(
     packages=find_packages(),
     package_data={"morphometrics": ["protocols.conf", "scripts/*.py"]},
     include_package_data=True,
-    install_requires=["scipion-pyworkflow", "scipion-em", "PyYAML"],
+    install_requires=["scipion-pyworkflow", "scipion-em", "PyYAML", "mrcfile"],
     entry_points={"pyworkflow.plugin": ["morphometrics = morphometrics"]},
 )

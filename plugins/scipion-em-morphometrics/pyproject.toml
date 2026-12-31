@@ -11,7 +11,7 @@ license = {text = "GPL-3.0-or-later"}
 dependencies = [
     "scipion-pyworkflow",
     "scipion-em",
-    "PyYAML",
+    "PyYAML", "mrcfile",
 ]
 
 [tool.setuptools.packages.find]
