@@ -1,6 +1,6 @@
 # scipion-em-morphometrics
 
-Scipion 3 plugin wrapping **Surface Morphometrics** (`surface_morphometrics` / `pycurv`) for converting membrane segmentations into 3D surface meshes, computing local curvature, and generating morphometric statistics.
+Scipion 3 plugin wrapping **Surface Morphometrics** (`surface_morphometrics` / `pycurv`) for converting membrane segmentations into 3D surface meshes, computing local curvature, generating morphometric statistics, and **visualizing `.vtp` / `.ply` curved meshes directly from Scipion**.
 
 ## Installation
 
@@ -8,18 +8,37 @@ Scipion 3 plugin wrapping **Surface Morphometrics** (`surface_morphometrics` / `
 scipion3 python -m pip install "git+https://github.com/kev-in-situ-et/Scipion-plugins.git#subdirectory=plugins/scipion-em-morphometrics"
 ```
 
-## Included Protocols
+## Included Protocols & Viewer
 
-- **Segmentation to meshes (`MorphometricsMeshes`)** — Wraps `segmentation_to_meshes.py` with automatic YAML config generation from Scipion `SetOfTomograms` segmentations.
-- **Curvature calculation (`MorphometricsCurvature`)** — Wraps `run_pycurv.py` to measure membrane surface curvature on generated `.surface.vtp` meshes.
-- **Morphometrics stats (`MorphometricsStats`)** — Wraps `morphometrics_stats.py` to generate quantitative morphometric summary statistics.
+- **Segmentation to meshes (`MorphometricsMeshes`)** — Wraps `segmentation_to_meshes.py` with automatic YAML config generation from Scipion `SetOfTomograms` segmentations (outputs `.ply` and `.surface.vtp` meshes).
+- **Curvature calculation (`MorphometricsCurvature`)** — Wraps `run_pycurv.py` to measure membrane surface curvature on generated `.surface.vtp` meshes (outputs `.AVV_rh*.vtp` meshes containing `curvedness_VV`, `kappa_1`, `kappa_2`, `mean_curvature`, `gauss_curvature`, etc., plus `.csv` tables).
+- **Morphometrics stats (`MorphometricsStats`)** — Wraps `morphometrics_stats.py` to generate quantitative morphometric summary statistics and plots.
+- **Built-in Scipion Viewer (`MorphometricsViewer`)** — Click **Analyze Results** on any morphometrics protocol in Scipion to inspect `.vtp` curvature meshes directly.
+
+## Viewing Curved Meshes (`.vtp` / `.ply`)
+
+Surface Morphometrics stores per-triangle curvature and distance measurements inside **VTK PolyData (`.vtp`)** files, which standard cryo-EM volume viewers cannot display natively. This plugin provides **three ways** to inspect your results right from Scipion's **Analyze Results** dialog:
+
+1. **Built-in Interactive 3D VTK Viewer (no extra installation required):**
+   Uses VTK already installed in the `morphometrics` conda environment to render an interactive 3D mesh with a curvature colorbar directly from Scipion. Press **`n`** / **`p`** inside the 3D window to cycle through all scalar fields (`curvedness_VV`, `kappa_1`, `kappa_2`, `mean_curvature`, `gauss_curvature`, etc.).
+2. **ParaView (recommended external viewer for full `.vtp` analysis & figures):**
+   Install **[ParaView](https://www.paraview.org/download/)** (Linux tarball, apt/conda, or macOS/Windows installer) so `paraview` is on your `PATH` (or set `PARAVIEW_BIN` in `scipion.conf`). Clicking **Open in ParaView** in Scipion launches ParaView directly on the selected `.AVV_rh*.vtp` / `.surface.vtp` mesh.
+3. **ChimeraX (automatic color-mapped `.ply` export):**
+   Clicking **Open in ChimeraX** automatically bakes the selected `.vtp` curvature array onto a vertex-colored `.ply` mesh (using your chosen colormap) and opens it directly in ChimeraX so you can overlay it alongside tomograms or subtomogram averages.
 
 ## Prerequisites & Configuration
 
-Clone [surface_morphometrics](https://github.com/GrotjahnLab/surface_morphometrics) (default location: `~/surface_morphometrics`) and install its conda environment (default name: `morphometrics`).
+1. Clone [surface_morphometrics](https://github.com/GrotjahnLab/surface_morphometrics) (default location: `~/surface_morphometrics`) and create its conda environment (default name: `morphometrics`):
+   ```bash
+   git clone https://github.com/GrotjahnLab/surface_morphometrics.git ~/surface_morphometrics
+   cd ~/surface_morphometrics
+   conda env create -f environment.yml
+   ```
+2. *(Optional, recommended for publication figures)* Install [ParaView](https://www.paraview.org/download/).
 
-Optional overrides in `~/.config/scipion/scipion.conf`:
+Optional overrides in `~/.config/scipion/scipion.conf` under `[PLUGINS]`:
 ```ini
 MORPHOMETRICS_HOME = /path/to/surface_morphometrics
 MORPHOMETRICS_ENV_BIN = /path/to/conda/envs/morphometrics/bin
+PARAVIEW_BIN = /path/to/paraview
 ```

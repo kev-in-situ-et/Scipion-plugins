@@ -59,6 +59,7 @@ class Plugin(pwem.Plugin):
     def _defineVariables(cls):
         cls._defineVar("MORPHOMETRICS_ENV_BIN", DEFAULT_MORPHOMETRICS_ENV_BIN)
         cls._defineVar("MORPHOMETRICS_HOME", DEFAULT_MORPHOMETRICS_HOME)
+        cls._defineVar("PARAVIEW_BIN", "paraview")
 
     @classmethod
     def getEnviron(cls, env_type=None):
@@ -71,3 +72,12 @@ class Plugin(pwem.Plugin):
                 updates["LD_LIBRARY_PATH"] = lib_dir
             env.update(updates, position=Environ.BEGIN)
         return env
+
+    @classmethod
+    def getParaViewBin(cls):
+        return cls.getVar("PARAVIEW_BIN", "paraview")
+
+    @classmethod
+    def registerViewers(cls, viewer_list):
+        from morphometrics.viewers import MorphometricsViewer
+        viewer_list.registerViewer(MorphometricsViewer)

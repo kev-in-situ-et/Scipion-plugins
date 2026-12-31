@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scipion-em-morphometrics"
-version = "1.0.0"
-description = "Scipion 3 plugin for Surface Morphometrics membrane mesh generation, curvature analysis, and statistics"
+version = "1.1.0"
+description = "Scipion 3 plugin for Surface Morphometrics membrane mesh generation, curvature analysis, statistics, and 3D curvature visualization"
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}
 dependencies = [
@@ -18,7 +18,7 @@ dependencies = [
 include = ["morphometrics*"]
 
 [tool.setuptools.package-data]
-morphometrics = ["protocols.conf"]
+morphometrics = ["protocols.conf", "scripts/*.py"]
 
 [project.entry-points."pyworkflow.plugin"]
 morphometrics = "morphometrics"

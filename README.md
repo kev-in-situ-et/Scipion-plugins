@@ -14,7 +14,7 @@ Each plugin lives in its own self-contained package under `plugins/` so users ca
 | **[`scipion-em-pytom`](plugins/scipion-em-pytom)** | Create Template, Create Mask, **Match Template** (with ROC estimation & auto `--volume-split`), **Mask-Guided Sparse Match Template**, Extract Candidates, Clean Duplicates | [pytom-match-pick](https://github.com/SBC-Utrecht/pytom-match-pick) |
 | **[`scipion-em-easymode`](plugins/scipion-em-easymode)** | Denoise, Segment, Clean Membrane, Merge Masks, Merge Segmentations, Split Pieces (+ ChimeraX viewers) | [EasyMode](https://github.com/mgflast/easymode) |
 | **[`scipion-em-isonet2`](plugins/scipion-em-isonet2)** | Train & Restore (single-GPU denoising + missing-wedge restoration), Predict with Pretrained Model | [IsoNet2](https://github.com/IsoNet-cryoET/IsoNet2) |
-| **[`scipion-em-morphometrics`](plugins/scipion-em-morphometrics)** | Segmentation to Meshes, Curvature Calculation (`pycurv`), Morphometrics Stats | [surface_morphometrics](https://github.com/GrotjahnLab/surface_morphometrics) |
+| **[`scipion-em-morphometrics`](plugins/scipion-em-morphometrics)** | Segmentation to Meshes, Curvature Calculation (`pycurv`), Morphometrics Stats + Built-in VTK / ParaView / ChimeraX `.vtp` Viewer | [surface_morphometrics](https://github.com/GrotjahnLab/surface_morphometrics) |
 
 ---
 
@@ -81,6 +81,7 @@ ISONET2_HOME = /path/to/IsoNet2
 # Surface Morphometrics
 MORPHOMETRICS_ENV_BIN = /path/to/conda/envs/morphometrics/bin
 MORPHOMETRICS_HOME = /path/to/surface_morphometrics
+PARAVIEW_BIN = /path/to/paraview  # optional; built-in VTK & ChimeraX viewers work without ParaView
 ```
 
 See each plugin's own `README.md` inside `plugins/<plugin-name>/` for detailed protocol descriptions and prerequisite setup.
