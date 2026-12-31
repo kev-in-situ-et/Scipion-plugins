@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scipion-em-isonet2"
+version = "2.0.0"
+description = "Scipion 3 plugin for IsoNet2 tomogram denoising and missing-wedge restoration"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+dependencies = [
+    "scipion-pyworkflow",
+    "scipion-em",
+    "mrcfile",
+]
+
+[tool.setuptools.packages.find]
+include = ["isonet2*"]
+
+[tool.setuptools.package-data]
+isonet2 = ["protocols.conf", "*.png"]
+
+[project.entry-points."pyworkflow.plugin"]
+isonet2 = "isonet2"

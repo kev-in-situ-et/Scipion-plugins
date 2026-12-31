@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scipion-em-easymode"
+version = "0.2.0"
+description = "Scipion 3 plugin for EasyMode tomogram denoising, segmentation, and membrane mask utilities"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+dependencies = [
+    "scipion-pyworkflow",
+    "scipion-em",
+    "mrcfile",
+]
+
+[tool.setuptools.packages.find]
+include = ["easymode*"]
+
+[tool.setuptools.package-data]
+easymode = ["protocols.conf", "*.png", "scripts/*.py"]
+
+[project.entry-points."pyworkflow.plugin"]
+easymode = "easymode"

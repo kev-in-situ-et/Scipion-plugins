@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scipion-em-warp"
+version = "2.0.0"
+description = "Scipion 3 plugin for WarpTools and M high-resolution multi-particle cryo-ET refinement"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+dependencies = [
+    "scipion-pyworkflow",
+    "scipion-em",
+]
+
+[tool.setuptools.packages.find]
+include = ["warp*"]
+
+[tool.setuptools.package-data]
+warp = ["protocols.conf", "*.png"]
+
+[project.entry-points."pyworkflow.plugin"]
+warp = "warp"

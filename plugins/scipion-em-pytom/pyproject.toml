@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scipion-em-pytom"
+version = "1.0.0"
+description = "Scipion 3 plugin for PyTom 3D template matching, mask-guided sparse matching, and ROC candidate extraction"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+dependencies = [
+    "scipion-pyworkflow",
+    "scipion-em",
+    "mrcfile",
+    "starfile",
+]
+
+[tool.setuptools.packages.find]
+include = ["pytom*"]
+
+[tool.setuptools.package-data]
+pytom = ["protocols.conf"]
+
+[project.entry-points."pyworkflow.plugin"]
+pytom = "pytom"
