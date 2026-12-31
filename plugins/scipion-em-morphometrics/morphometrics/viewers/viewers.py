@@ -4,7 +4,7 @@ import os
 import shutil
 import subprocess
 
-from pyworkflow.protocol.params import EnumParam, IntParam, LabelParam, StringParam
+from pyworkflow.protocol.params import BooleanParam, EnumParam, IntParam, LabelParam, StringParam
 from pyworkflow.viewer import DESKTOP_TKINTER, ProtocolViewer, TextView
 
 from morphometrics import Plugin
@@ -19,13 +19,15 @@ SCALAR_PRESETS = [
     "curvedness_VV",
     "kappa_1",
     "kappa_2",
+    "mean_curvature_VV",
+    "gauss_curvature_VV",
+    "shape_index_VV",
     "mean_curvature",
     "gauss_curvature",
-    "max_curvature",
-    "min_curvature",
 ]
 
 COLORMAPS = ["viridis", "plasma", "magma", "coolwarm", "turbo"]
+BG_CHOICES = ["white", "dark", "black"]
 
 
 def _collect_files(protocol, patterns):
@@ -61,12 +63,12 @@ class MorphometricsViewer(ProtocolViewer):
     Viewer for Surface Morphometrics outputs (.vtp curved meshes, .ply meshes,
     and morphometrics_stats plots/tables).
 
-    Supports:
-    - Built-in interactive 3D VTK viewer (uses VTK from the morphometrics conda env,
-      no ParaView required; press 'n' inside the window to cycle curvature scalars).
-    - 1-click launch in ParaView (recommended for publication-grade .vtp inspection).
-    - 1-click launch in ChimeraX (automatically converts .vtp curvature scalars into
-      vertex-colored .ply meshes).
+    Built-in 3D VTK viewer features:
+    - Opens with a clean figure-ready white background by default (no dark box).
+    - Press 's' at any orientation to export a publication-grade transparent-background
+      RGBA PNG straight to the protocol's extra/figures/ folder.
+    - Hotkeys: 'n'/'p' cycle curvature arrays, 'm' cycle colormaps, 'b' cycle background,
+      'c' toggle colorbar, 'h' toggle HUD text.
     """
     _label = "morphometrics viewer"
     _targets = [MorphometricsMeshes, MorphometricsCurvature, MorphometricsStats]
@@ -106,11 +108,34 @@ class MorphometricsViewer(ProtocolViewer):
             help="Colormap for built-in VTK viewer and ChimeraX vertex-colored export.",
         )
         form.addParam(
+            "bgStyle",
+            EnumParam,
+            choices=["White (figure-ready)", "Dark", "Black"],
+            default=0,
+            label="Viewport background",
+            help="Background shown while rotating in VTK. Pressing 's' always exports a "
+                 "100% transparent-background RGBA PNG regardless of viewport background.",
+        )
+        form.addParam(
+            "showColorbar",
+            BooleanParam,
+            default=True,
+            label="Include colorbar?",
+            help="Show scalar colorbar in the VTK window and transparent PNG exports (can also toggle live with 'c').",
+        )
+        form.addParam(
+            "exportScale",
+            IntParam,
+            default=3,
+            label="PNG export resolution multiplier",
+            help="Supersampling factor when pressing 's' to save a transparent PNG (3 = ~3300x2460 px).",
+        )
+        form.addParam(
             "viewVTK",
             LabelParam,
-            label="View 3D Mesh (Built-in VTK Viewer)",
-            help="Open the selected .vtp/.ply mesh directly from Scipion using VTK "
-                 "(no ParaView install required). Press 'n'/'p' to cycle scalar arrays.",
+            label="View 3D Mesh (Built-in VTK Viewer — press 's' for transparent PNG)",
+            help="Open the selected .vtp/.ply mesh directly from Scipion using VTK. "
+                 "Hotkeys: [s] Save transparent PNG, [n/p] Cycle scalars, [m] Colormap, [b] Background, [c] Colorbar, [h] Hide HUD.",
         )
         form.addParam(
             "viewParaView",
@@ -129,8 +154,8 @@ class MorphometricsViewer(ProtocolViewer):
         form.addParam(
             "listOutputs",
             LabelParam,
-            label="List Available Meshes & Stats Files",
-            help="Display all discovered .vtp, .ply, .csv, and .png output files with indices.",
+            label="List Available Meshes, Figures & Stats Files",
+            help="Display all discovered .vtp, .ply, .csv, and exported transparent .png files with indices.",
         )
 
     def _getVisualizeDict(self):
@@ -142,7 +167,6 @@ class MorphometricsViewer(ProtocolViewer):
         }
 
     def _getMeshes(self):
-        # Prioritize curvature-annotated AVV .vtp files, then .surface.vtp, then .ply
         return _collect_files(
             self.protocol,
             ["*.AVV*.vtp", "*.surface.vtp", "*.vtp", "*.ply"],
@@ -166,6 +190,9 @@ class MorphometricsViewer(ProtocolViewer):
     def _getCmap(self):
         return COLORMAPS[self.colormap.get()]
 
+    def _getBg(self):
+        return BG_CHOICES[self.bgStyle.get()]
+
     def _getMorphPython(self):
         morph_bin = Plugin.getVar("MORPHOMETRICS_ENV_BIN")
         py = os.path.join(morph_bin, "python") if morph_bin else "python"
@@ -184,6 +211,8 @@ class MorphometricsViewer(ProtocolViewer):
             return [self.errorMessage(err)]
         py_bin = self._getMorphPython()
         script = self._getHelperScript()
+        fig_dir = self.protocol._getExtraPath("figures")
+        os.makedirs(fig_dir, exist_ok=True)
         cmd = [
             py_bin,
             script,
@@ -191,7 +220,12 @@ class MorphometricsViewer(ProtocolViewer):
             "--mode", "vtk",
             "--array", self._getScalarName(),
             "--cmap", self._getCmap(),
+            "--bg", self._getBg(),
+            "--export-dir", fig_dir,
+            "--export-scale", str(max(1, int(self.exportScale.get()))),
         ]
+        if not self.showColorbar.get():
+            cmd.append("--no-colorbar")
         subprocess.Popen(cmd, env=Plugin.getEnviron())
         return []
 
@@ -266,7 +300,7 @@ class MorphometricsViewer(ProtocolViewer):
             f.write("\n=== Statistics CSVs ===\n")
             for p in csvs or ["(none found)"]:
                 f.write(f"  {p}\n")
-            f.write("\n=== Plots (.png / .pdf) ===\n")
+            f.write("\n=== Exported Figures & Plots (.png / .pdf) ===\n")
             for p in pngs or ["(none found)"]:
                 f.write(f"  {p}\n")
         return [TextView([out_txt], "Surface Morphometrics Outputs")]

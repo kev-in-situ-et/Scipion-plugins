@@ -19,8 +19,13 @@ scipion3 python -m pip install "git+https://github.com/kev-in-situ-et/Scipion-pl
 
 Surface Morphometrics stores per-triangle curvature and distance measurements inside **VTK PolyData (`.vtp`)** files, which standard cryo-EM volume viewers cannot display natively. This plugin provides **three ways** to inspect your results right from Scipion's **Analyze Results** dialog:
 
-1. **Built-in Interactive 3D VTK Viewer (no extra installation required):**
-   Uses VTK already installed in the `morphometrics` conda environment to render an interactive 3D mesh with a curvature colorbar directly from Scipion. Press **`n`** / **`p`** inside the 3D window to cycle through all scalar fields (`curvedness_VV`, `kappa_1`, `kappa_2`, `mean_curvature`, `gauss_curvature`, etc.).
+1. **Built-in Interactive 3D VTK Viewer + Instant Transparent Figure Export (no extra installation required):**
+   Uses VTK already installed in the `morphometrics` conda environment to open the color-mapped 3D mesh on a clean white background right from Scipion.
+   - **`s`** — Export a high-resolution (3× supersampled) **transparent-background RGBA PNG** straight to `extra/figures/` (HUD text automatically hidden; ready to drop into Illustrator/PowerPoint).
+   - **`n` / `p`** — Cycle through all scalar fields (`curvedness_VV`, `mean_curvature_VV`, `gauss_curvature_VV`, `shape_index_VV`, `kappa_1`, `kappa_2`, etc.).
+   - **`m`** — Cycle colormaps (`viridis`, `plasma`, `magma`, `coolwarm`, `turbo`).
+   - **`b`** — Cycle viewport background (`White` → `Dark` → `Black`).
+   - **`c`** / **`h`** — Toggle colorbar or HUD overlay on/off.
 2. **ParaView (recommended external viewer for full `.vtp` analysis & figures):**
    Install **[ParaView](https://www.paraview.org/download/)** (Linux tarball, apt/conda, or macOS/Windows installer) so `paraview` is on your `PATH` (or set `PARAVIEW_BIN` in `scipion.conf`). Clicking **Open in ParaView** in Scipion launches ParaView directly on the selected `.AVV_rh*.vtp` / `.surface.vtp` mesh.
 3. **ChimeraX (automatic color-mapped `.ply` export):**
