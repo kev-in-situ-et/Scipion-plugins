@@ -254,6 +254,7 @@ def _build_scene(poly, mesh_path, requested_array="auto", cmap_name="viridis", b
     scalar_bar.SetWidth(0.08)
     scalar_bar.SetHeight(0.55)
     scalar_bar.SetPosition(0.89, 0.22)
+    scalar_bar.SetVerticalTitleSeparation(12)
     scalar_bar.GetTitleTextProperty().BoldOn()
     scalar_bar.GetTitleTextProperty().ShadowOff()
     scalar_bar.GetLabelTextProperty().ShadowOff()
@@ -265,8 +266,8 @@ def _build_scene(poly, mesh_path, requested_array="auto", cmap_name="viridis", b
 
     renderer = vtk.vtkRenderer()
     renderer.AddActor(actor)
-    renderer.AddActor2D(scalar_bar)
-    renderer.AddActor2D(title_actor)
+    renderer.AddViewProp(scalar_bar)
+    renderer.AddViewProp(title_actor)
 
     def apply_style():
         bg_key = BG_ORDER[state["bg_idx"] % len(BG_ORDER)]
