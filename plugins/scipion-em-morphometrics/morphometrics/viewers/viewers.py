@@ -5,7 +5,7 @@ import shutil
 import subprocess
 
 from pyworkflow.protocol.params import BooleanParam, EnumParam, IntParam, LabelParam, StringParam
-from pyworkflow.viewer import DESKTOP_TKINTER, ProtocolViewer, TextView
+from pyworkflow.viewer import DESKTOP_TKINTER, ProtocolViewer
 
 from morphometrics import Plugin
 from morphometrics.protocols import (
@@ -303,4 +303,4 @@ class MorphometricsViewer(ProtocolViewer):
             f.write("\n=== Exported Figures & Plots (.png / .pdf) ===\n")
             for p in pngs or ["(none found)"]:
                 f.write(f"  {p}\n")
-        return [TextView([out_txt], "Surface Morphometrics Outputs")]
+        return [self.textView([out_txt], "Surface Morphometrics Outputs")]
