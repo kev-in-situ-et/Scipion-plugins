@@ -45,6 +45,10 @@ class MorphometricsMeshes(EMProtocol):
                       label='Smoothing iterations', help='Number of iterations for normal estimation.')
         form.addParam('pointWeight', FloatParam, default=0.7,
                       label='Point weight', help='Weight for fitting segmented points vs smoothing.')
+        form.addParam('extrapolationDistance', FloatParam, default=0.0,
+                      label='Extrapolation distance (nm, 0=auto)',
+                      help='Max distance from segmentation points to retain Poisson faces. '
+                           '0 (auto) uses max(1.8, 1.8 * effective_voxel_size_nm) so downsampled meshes have no grid holes.')
         form.addParam('maxTriangles', IntParam, default=100000,
                       label='Max triangles', help='Target maximum face count after quadric mesh simplification.')
 
@@ -64,16 +68,20 @@ class MorphometricsMeshes(EMProtocol):
             self._insertFunctionStep(self.processStep, obj_id)
 
     def _stageInputMrc(self, input_path, out_dir, tomo_base, ds_factor, fallback_apix):
-        """Stage a writable (and optionally binned) MRC copy for mrc2xyz.py."""
+        """Stage a writable (and optionally binned) MRC copy for mrc2xyz.py; returns (path, eff_apix)."""
         staged = os.path.join(out_dir, f'{tomo_base}_input.mrc')
         if ds_factor <= 1:
             shutil.copy2(input_path, staged)
             # Ensure valid voxel size header if missing
             with mrcfile.open(staged, mode='r+', permissive=True) as m:
-                if float(m.voxel_size.x) <= 0 or float(m.voxel_size.x) == 1.0:
+                apix = float(m.voxel_size.x)
+                if apix <= 0 or apix == 1.0:
                     if fallback_apix and fallback_apix > 1.0:
-                        m.voxel_size = float(fallback_apix)
-            return staged
+                        apix = float(fallback_apix)
+                        m.voxel_size = apix
+                    else:
+                        apix = 10.0
+            return staged, apix
 
         with mrcfile.open(input_path, mode='r', permissive=True) as m:
             data = np.asarray(m.data)
@@ -93,16 +101,17 @@ class MorphometricsMeshes(EMProtocol):
                 fx // ds_factor, ds_factor
             ).max(axis=(1, 3, 5))
 
+        eff_apix = apix * ds_factor
         with mrcfile.new(staged, overwrite=True) as out_m:
             out_m.set_data(binned.astype(np.int8))
-            out_m.voxel_size = apix * ds_factor
+            out_m.voxel_size = eff_apix
             out_m.header.origin.x = origin[0]
             out_m.header.origin.y = origin[1]
             out_m.header.origin.z = origin[2]
             out_m.update_header_from_data()
             out_m.update_header_stats()
-        self.info(f"Downsampled {tomo_base} by {ds_factor}x -> shape {binned.shape}, apix={apix * ds_factor:.2f} A/px")
-        return staged
+        self.info(f"Downsampled {tomo_base} by {ds_factor}x -> shape {binned.shape}, apix={eff_apix:.2f} A/px")
+        return staged, eff_apix
 
     def processStep(self, tomoId):
         in_set = self.inputTomograms.get()
@@ -115,7 +124,12 @@ class MorphometricsMeshes(EMProtocol):
         os.makedirs(out_dir, exist_ok=True)
 
         ds_factor = max(1, int(self.downsampleFactor.get()))
-        staged_mrc = self._stageInputMrc(input_path, out_dir, tomo_base, ds_factor, fallback_apix)
+        staged_mrc, eff_apix = self._stageInputMrc(input_path, out_dir, tomo_base, ds_factor, fallback_apix)
+
+        extrap = float(self.extrapolationDistance.get()) if hasattr(self, 'extrapolationDistance') else 0.0
+        if extrap <= 0.0:
+            extrap = max(1.8, round(1.8 * (eff_apix / 10.0), 2))
+        self.info(f"Using extrapolation_distance={extrap:.2f} nm (effective voxel size={eff_apix / 10.0:.2f} nm)")
 
         mapping = {}
         for item in self.segmentationMapping.get().split(','):
@@ -132,7 +146,7 @@ class MorphometricsMeshes(EMProtocol):
             'surface_generation': {
                 'angstroms': False,
                 'ultrafine': False,
-                'extrapolation_distance': 1.5,
+                'extrapolation_distance': extrap,
                 'isotropic_remesh': False,
                 'target_area': 1.0,
                 'simplify': True,
