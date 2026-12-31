@@ -1,6 +1,6 @@
 # Scipion Cryo-ET Plugins
 
-A collection of standalone **Scipion 3** plugins for cryo-electron tomography (cryo-ET) processing, denoising, segmentation, template matching, surface morphometrics, and high-resolution multi-particle subtomogram refinement.
+A collection of standalone **Scipion 3** plugins for cryo-electron tomography (cryo-ET) processing, denoising, segmentation, template matching, surface morphometrics, and high-resolution multi-particle subtomogram refinement developed with GEMINI Antigravity.
 
 Each plugin lives in its own self-contained package under `plugins/` so users can **install any plugin individually** into their existing Scipion 3 environment without pulling in the others.
 
