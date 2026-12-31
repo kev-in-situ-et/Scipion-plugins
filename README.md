@@ -84,7 +84,7 @@ MORPHOMETRICS_HOME = /path/to/surface_morphometrics
 PARAVIEW_BIN = /path/to/paraview  # optional; built-in VTK & ChimeraX viewers work without ParaView
 ```
 
-See each plugin's own `README.md` inside `plugins/<plugin-name>/` for detailed protocol descriptions and prerequisite setup.
+See each plugin's own `README.md` inside `plugins/<plugin-name>/` for **tested example Scipion workflows, starting parameters**, protocol details, and prerequisite setup.
 
 ---
 

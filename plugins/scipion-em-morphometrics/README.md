@@ -31,6 +31,24 @@ Surface Morphometrics stores per-triangle curvature and distance measurements in
 3. **ChimeraX (automatic color-mapped `.ply` export):**
    Clicking **Open in ChimeraX** automatically bakes the selected `.vtp` curvature array onto a vertex-colored `.ply` mesh (using your chosen colormap) and opens it directly in ChimeraX so you can overlay it alongside tomograms or subtomogram averages.
 
+## Example Workflow & Tested Starting Parameters
+
+Tested on a bin-4 cellular membrane segmentation (`1022 × 1440 × 300`, `10.85 Å/px`, from MemBrain `SetOfTomoMasks`); both meshing and AVV curvature finished in **`~3 min 20 s`** on 4 CPU cores:
+
+```mermaid
+flowchart LR
+    SEG["MemBrain / EasyMode<br/>SetOfTomoMasks (10.85 Å/px)"] --> MESH["MorphometricsMeshes<br/>(ds=2, octree=9, extrap=auto, 80k faces)"]
+    MESH --> CURV["MorphometricsCurvature<br/>(radiusHit=9.0 nm, 4 cores)"]
+    CURV --> VIZ["Analyze Results -> MorphometricsViewer<br/>(Built-in VTK: press 's' for transparent PNG)"]
+    CURV --> STATS["MorphometricsStats<br/>(population CSV & plots)"]
+```
+
+| Protocol | Tested Starting Parameters | Notes |
+| :--- | :--- | :--- |
+| **`MorphometricsMeshes`** | `segmentationMapping = Membrane:1`, `downsampleFactor = 2`, `octreeDepth = 9`, `smoothingSteps = 1`, `pointWeight = 0.7`, `extrapolationDistance = 0` *(auto → `3.91 nm`)*, `maxTriangles = 80000` | Use `tomoFilter` (e.g. `Position_10_4`) to test on 1 tomogram first; keep `extrapolationDistance = 0` (auto) so downsampled meshes have no grid holes |
+| **`MorphometricsCurvature`** | `inputMeshes = <MorphometricsMeshes job>`, `radiusHit = 9.0` nm, `minComponent = 30`, `excludeBorders = 1.0` nm, `numberOfCores = 4` | Outputs `.AVV_rh9.0.vtp` with 13 scalar fields (`curvedness_VV`, `mean_curvature_VV`, `shape_index_VV`, `kappa_1`, `kappa_2`, etc.) |
+| **`MorphometricsViewer`** | `meshIndex = 0`, `scalarField = auto` (`curvedness_VV`), `colormap = viridis`, `bgStyle = White (figure-ready)`, `exportScale = 3` | Click **View 3D Mesh (Built-in VTK Viewer)**, rotate to your desired angle, and press **`s`** for a transparent-background RGBA PNG |
+
 ## Prerequisites & Configuration
 
 1. Clone [surface_morphometrics](https://github.com/GrotjahnLab/surface_morphometrics) (default location: `~/surface_morphometrics`) and create its conda environment (default name: `morphometrics`):

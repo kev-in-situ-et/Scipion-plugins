@@ -18,6 +18,36 @@ scipion3 python -m pip install "git+https://github.com/kev-in-situ-et/Scipion-pl
 - **Export tomo particles (`ProtWarpExportParticles`)**
 - **Deconvolution** (`ProtWarpDeconvTomo`, `ProtWarpDeconvTS`, `ProtWarpDeconvMics`) & **SPA motion correction** (`ProtWarpMotionCorr`)
 
+## Example Workflow & Tested Starting Parameters
+
+The staged workflow below was tested on cellular cryo-ET tilt-series (`42` tomograms, `2.71 Å/px` unbinned, 80S ribosomes, `C1` symmetry) on 2× 20 GB GPUs (`perdevice_refine = 1`):
+
+```mermaid
+flowchart LR
+    A["RELION-5 AutoRefine<br/>(Bin-2 / Bin-1 particles + half-maps + mask)"] --> B["M Stage 1<br/>IW 2x2 + Stage Angles + Poses"]
+    B --> C["M Stage 2<br/>+ Exhaustive Defocus + IW 2x2"]
+    C --> D["M Stage 3<br/>IW 3x3 + Defocus + Zernike3 + Export"]
+    D --> E["Import M Results<br/>(to RELION-5 for Round-2 polish)"]
+```
+
+### Progressive 3-Stage M Refinement (`ProtWarpMHigResolutionRefinement`)
+
+| Parameter | Stage 1 (Geometry) | Stage 2 (+ Defocus) | Stage 3 (+ High-Order CTF & Export) |
+| :--- | :--- | :--- | :--- |
+| `inputFromMProtocol` | `False` (from RELION / Scipion) | `True` (from Stage 1) | `True` (from Stage 2) |
+| `iter` | `3` | `3` | `3` |
+| `refine_particles` | `True` | `True` | `True` |
+| `refine_imagewarp` | `2x2` | `2x2` | `3x3` |
+| `refine_stageangles` | `True` | `True` | `True` |
+| `ctf_defocus` | `False` | `True` | `True` |
+| `ctf_defocusexhaustive` | `False` | `True` | `False` |
+| `ctf_minresolution` | `16.0` Å | `18.0` Å | `18.0` Å |
+| `ctf_zernike3` | `False` | `False` | `True` |
+| `export_particles` | `False` | `False` | `True` |
+| `perdevice_refine` / `gpuList` | `1` / `0 1` | `1` / `0 1` | `1` / `0 1` |
+
+> **Tip:** Start with `refine_imagewarp = 2x2` and no CTF refinement in Stage 1 to lock in particle poses and stage geometry first, run `ctf_defocusexhaustive = True` once in Stage 2, and save `3x3` image warp + `ctf_zernike3` + `export_particles = True` for Stage 3. Use **`ProtWarpImportMResults`** afterwards if you want to feed M-refined subtomograms into a second round of RELION-5 3D AutoRefine/Classification.
+
 ## Prerequisites & Configuration
 
 Install [WarpTools / M](https://warpem.github.io/warp/) into a conda environment (default name: `warp-2.0.0`) containing `WarpTools`, `MTools`, and `MCore`.
