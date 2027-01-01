@@ -24,7 +24,9 @@
 # *
 # ******************************************************************************
 import glob
+import json
 import os
+import re
 import shutil
 import xml.etree.ElementTree as eTree
 from collections import defaultdict
@@ -37,7 +39,7 @@ from pwem.objects import VolumeMask, FSC, SetOfFSCs
 from pyworkflow import BETA
 import pyworkflow.protocol.params as params
 import pyworkflow.utils as pwutils
-from pyworkflow.object import Integer, Set, Float
+from pyworkflow.object import Integer, Set, Float, String
 from pyworkflow.protocol import GPU_LIST
 
 from reliontomo.convert import convert50_tomo, readSetOfPseudoSubtomograms
@@ -184,55 +186,134 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
                       help='Pass --ignore_unmatched to MTools create_species so particles belonging '
                            'to excluded tomograms do not abort species creation.')
 
-        form.addSection("Species 2 (Multi-Species)")
+        form.addSection("Multi-Species (2–8)")
         form.addParam('enableSpecies2', params.BooleanParam, default=False,
                       condition='not inputFromMProtocol',
                       label='Add second species (multi-species M)?',
                       help='Jointly refine a second macromolecular species (e.g. S-layer alongside '
                            'ribosomes) in the same M population to constrain tilt geometry and CTF.')
-        form.addParam('inReParticles2', params.PointerParam,
-                      allowsNull=True,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      pointerClass='RelionSetOfPseudoSubtomograms',
-                      label='Relion pseudosubtomograms (Species 2)',
-                      help='Relion set of pseudo-subtomograms for Species 2.')
-        form.addParam('averageSubtomogram2', params.PointerParam, pointerClass='Volume',
-                      pointerCondition='hasHalfMaps',
-                      allowsNull=True,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      default=None,
-                      label='Reference volume (Species 2)',
-                      help='Average subtomogram with gold-standard half-maps for Species 2.')
-        form.addParam('refMask2', params.PointerParam, pointerClass='VolumeMask, Volume',
-                      allowsNull=True,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      default=None,
-                      label='Mask (Species 2)',
-                      help='Tight binary mask file for Species 2.')
-        form.addParam('diameter2', params.IntParam, default=None,
-                      allowsNull=True,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      label='Molecule diameter (Å) (Species 2)',
-                      help='Molecule diameter in Angstrom for Species 2.')
-        form.addParam('symmetry2', params.StringParam, default='C1',
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      label='Symmetry (Species 2)',
-                      help='Point symmetry of Species 2, e.g. C1, C4, C6, D7.')
-        form.addParam('temporal_samples2', params.IntParam, default=1,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      label='Temporal samples (Species 2)',
-                      help="Number of temporal samples in each Species 2 particle pose's trajectory.")
-        form.addParam('angpix_resample2', params.FloatParam, default=None,
-                      allowsNull=True,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      label='Angpix resample (Å/px) (Species 2)',
-                      help="Optional pixel size to resample Species 2 half-maps and mask to. "
-                           "Leave blank to keep Species 2 reference volume's native sampling rate.")
-        form.addParam('lowpass2', params.FloatParam, default=None,
-                      allowsNull=True,
-                      condition='not inputFromMProtocol and enableSpecies2',
-                      label='Gaussian low-pass filter (Å) (Species 2)',
-                      help='Optional initial low-pass filter (in Å) for Species 2 half-maps.')
+        form.addParam('extraSpeciesCount', params.IntParam, default=0,
+                      condition='not inputFromMProtocol',
+                      label='Additional species count (0–7, for up to 8 total species)',
+                      help='Set > 1 to reveal Species 3 through Species 8 slots for co-refining '
+                           'more than 2 distinct macromolecular species or states simultaneously in M.')
+
+        sp2Cond = 'not inputFromMProtocol and (enableSpecies2 or extraSpeciesCount >= 1)'
+        sp2Grp = form.addGroup('Species 2', condition=sp2Cond)
+        sp2Grp.addParam('inReParticles2', params.PointerParam,
+                        allowsNull=True,
+                        pointerClass='RelionSetOfPseudoSubtomograms',
+                        label='Relion pseudosubtomograms (Species 2)',
+                        help='Relion set of pseudo-subtomograms for Species 2.')
+        sp2Grp.addParam('averageSubtomogram2', params.PointerParam, pointerClass='Volume',
+                        pointerCondition='hasHalfMaps',
+                        allowsNull=True,
+                        default=None,
+                        label='Reference volume (Species 2)',
+                        help='Average subtomogram with gold-standard half-maps for Species 2.')
+        sp2Grp.addParam('refMask2', params.PointerParam, pointerClass='VolumeMask, Volume',
+                        allowsNull=True,
+                        default=None,
+                        label='Mask (Species 2)',
+                        help='Tight binary mask file for Species 2.')
+        sp2Grp.addParam('diameter2', params.IntParam, default=None,
+                        allowsNull=True,
+                        label='Molecule diameter (Å) (Species 2)',
+                        help='Molecule diameter in Angstrom for Species 2.')
+        sp2Grp.addParam('symmetry2', params.StringParam, default='C1',
+                        label='Symmetry (Species 2)',
+                        help='Point symmetry of Species 2, e.g. C1, C4, C6, D7.')
+        sp2Grp.addParam('temporal_samples2', params.IntParam, default=1,
+                        label='Temporal samples (Species 2)',
+                        help="Number of temporal samples in each Species 2 particle pose's trajectory.")
+        sp2Grp.addParam('angpix_resample2', params.FloatParam, default=None,
+                        allowsNull=True,
+                        label='Angpix resample (Å/px) (Species 2)',
+                        help="Optional pixel size to resample Species 2 half-maps and mask to. "
+                             "Leave blank to keep Species 2 reference volume's native sampling rate.")
+        sp2Grp.addParam('lowpass2', params.FloatParam, default=None,
+                        allowsNull=True,
+                        label='Gaussian low-pass filter (Å) (Species 2)',
+                        help='Optional initial low-pass filter (in Å) for Species 2 half-maps.')
+
+        for spIdx in range(3, 9):
+            spCond = f'not inputFromMProtocol and extraSpeciesCount >= {spIdx - 1}'
+            spGrp = form.addGroup(f'Species {spIdx}', condition=spCond)
+            spGrp.addParam(f'inReParticles{spIdx}', params.PointerParam,
+                           allowsNull=True,
+                           pointerClass='RelionSetOfPseudoSubtomograms',
+                           label=f'Relion pseudosubtomograms (Species {spIdx})',
+                           help=f'Relion set of pseudo-subtomograms for Species {spIdx}.')
+            spGrp.addParam(f'averageSubtomogram{spIdx}', params.PointerParam, pointerClass='Volume',
+                           pointerCondition='hasHalfMaps',
+                           allowsNull=True,
+                           default=None,
+                           label=f'Reference volume (Species {spIdx})',
+                           help=f'Average subtomogram with gold-standard half-maps for Species {spIdx}.')
+            spGrp.addParam(f'refMask{spIdx}', params.PointerParam, pointerClass='VolumeMask, Volume',
+                           allowsNull=True,
+                           default=None,
+                           label=f'Mask (Species {spIdx})',
+                           help=f'Tight binary mask file for Species {spIdx}.')
+            spGrp.addParam(f'diameter{spIdx}', params.IntParam, default=None,
+                           allowsNull=True,
+                           label=f'Molecule diameter (Å) (Species {spIdx})',
+                           help=f'Molecule diameter in Angstrom for Species {spIdx}.')
+            spGrp.addParam(f'symmetry{spIdx}', params.StringParam, default='C1',
+                           label=f'Symmetry (Species {spIdx})',
+                           help=f'Point symmetry of Species {spIdx}, e.g. C1, C4, C6, D7.')
+            spGrp.addParam(f'temporal_samples{spIdx}', params.IntParam, default=1,
+                           label=f'Temporal samples (Species {spIdx})',
+                           help=f"Number of temporal samples in each Species {spIdx} particle pose's trajectory.")
+            spGrp.addParam(f'angpix_resample{spIdx}', params.FloatParam, default=None,
+                           allowsNull=True,
+                           label=f'Angpix resample (Å/px) (Species {spIdx})',
+                           help=f"Optional pixel size to resample Species {spIdx} half-maps and mask to.")
+            spGrp.addParam(f'lowpass{spIdx}', params.FloatParam, default=None,
+                           allowsNull=True,
+                           label=f'Gaussian low-pass filter (Å) (Species {spIdx})',
+                           help=f'Optional initial low-pass filter (in Å) for Species {spIdx} half-maps.')
+
+        msGrp = form.addGroup('Multi-State Refinement from 3D Classification',
+                              condition='inputFromMProtocol')
+        msGrp.addParam('multiStateFromClass3D', params.BooleanParam, default=False,
+                       label='Auto-split into multi-species from 3D Classification?',
+                       help='Automatically split a RELION 5 3D classification run into one M species per '
+                            'populated class (>= Min particles) and jointly co-refine all states together '
+                            'using the tilt-series metadata from the previous M protocol.')
+        msGrp.addParam('class3DProtocol', params.PointerParam,
+                       pointerClass='ProtRelion3DClassifySubtomograms',
+                       allowsNull=True,
+                       condition='inputFromMProtocol and multiStateFromClass3D',
+                       label='RELION 5 3D Classification protocol',
+                       help='Finished ProtRelion3DClassifySubtomograms protocol whose final _it*_data.star '
+                            'assigns each particle to a conformational/translational state.')
+        msGrp.addParam('minParticlesPerState', params.IntParam, default=500,
+                       condition='inputFromMProtocol and multiStateFromClass3D',
+                       label='Minimum particles per state',
+                       help='Only classes with at least this many particles become M species.')
+        msGrp.addParam('stateMask', params.PointerParam, pointerClass='VolumeMask, Volume',
+                       allowsNull=True,
+                       default=None,
+                       condition='inputFromMProtocol and multiStateFromClass3D',
+                       label='Shared binary mask override (optional)',
+                       help='Optional binary mask for all state species (e.g. tight ribosome mask unioned '
+                            'with focused ligand/factor mask so bound ligands are never clipped). '
+                            'Leave blank to reuse the parent M species mask.')
+        msGrp.addParam('stateLowpass', params.FloatParam, default=18.0,
+                       allowsNull=True,
+                       condition='inputFromMProtocol and multiStateFromClass3D',
+                       label='Initial state low-pass filter (Å)',
+                       help='Low-pass filter applied to parent half-maps when seeding each state species.')
+        msGrp.addParam('adoptPrecomputedMDir', params.PathParam,
+                       allowsNull=True,
+                       default='',
+                       expertLevel=params.LEVEL_ADVANCED,
+                       condition='inputFromMProtocol and multiStateFromClass3D',
+                       label='Adopt pre-computed M directory (optional)',
+                       help='Advanced: path to an already-finished multi-species M directory containing '
+                            'species/*/*.species (skips re-running MTools/MCore and registers all refined '
+                            'state volumes, half-maps, masks, and FSCs directly in this Scipion protocol).')
 
         form.addSection("Refinement")
         form.addParam('iter', params.IntParam, default=3,
@@ -349,9 +430,36 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
             prot = prot.inputToMProtocol.get()
         return prot if prot is not None else self
 
-    def isSpecies2Enabled(self):
+    def isMultiStateFromClass3D(self):
+        return bool(
+            self.inputFromMProtocol.get()
+            and hasattr(self, 'multiStateFromClass3D')
+            and self.multiStateFromClass3D.get()
+        )
+
+    def _getAdoptMDir(self):
+        if not self.isMultiStateFromClass3D():
+            return ''
+        val = getattr(self, 'adoptPrecomputedMDir', None)
+        return (val.get() or '').strip() if val is not None else ''
+
+    def getNumSpecies(self):
         rootProt = self.getRootMProtocol()
-        return bool(hasattr(rootProt, 'enableSpecies2') and rootProt.enableSpecies2.get())
+        extra = 0
+        if hasattr(rootProt, 'extraSpeciesCount') and rootProt.extraSpeciesCount.get() is not None:
+            extra = max(0, min(7, int(rootProt.extraSpeciesCount.get())))
+        n = 1 + extra
+        if hasattr(rootProt, 'enableSpecies2') and rootProt.enableSpecies2.get():
+            n = max(n, 2)
+        return n
+
+    def isSpecies2Enabled(self):
+        return self.getNumSpecies() >= 2
+
+    def _getSpeciesAttr(self, rootProt, baseName, speciesIdx):
+        attr = baseName if speciesIdx == 1 else f"{baseName}{speciesIdx}"
+        param = getattr(rootProt, attr, None)
+        return param.get() if param is not None else None
 
     def getInputSetTS(self):
         rootProt = self.getRootMProtocol()
@@ -367,43 +475,43 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
     def getInputSetOfReParticles(self, speciesIdx=1):
         if self.inputFromMProtocol.get():
             mPrevProt = self.inputToMProtocol.get()
-            outAttr = OUTPUT_RELION_PARTICLES if speciesIdx == 1 else OUTPUT_RELION_PARTICLES_2
+            outAttr = OUTPUT_RELION_PARTICLES if speciesIdx == 1 else f"{OUTPUT_RELION_PARTICLES}{speciesIdx}"
             if mPrevProt is not None and hasattr(mPrevProt, outAttr):
                 val = getattr(mPrevProt, outAttr)
                 if val is not None:
                     return val
         rootProt = self.getRootMProtocol()
-        return rootProt.inReParticles.get() if speciesIdx == 1 else rootProt.inReParticles2.get()
+        return self._getSpeciesAttr(rootProt, 'inReParticles', speciesIdx)
 
     def getInputAverageSubtomogram(self, speciesIdx=1):
         if self.inputFromMProtocol.get():
             mPrevProt = self.inputToMProtocol.get()
-            outAttr = OUPUT_AVERAGE_SUBTOMOGRAM if speciesIdx == 1 else OUTPUT_AVERAGE_SUBTOMOGRAM_2
+            outAttr = OUPUT_AVERAGE_SUBTOMOGRAM if speciesIdx == 1 else f"{OUPUT_AVERAGE_SUBTOMOGRAM}{speciesIdx}"
             if mPrevProt is not None and hasattr(mPrevProt, outAttr):
                 val = getattr(mPrevProt, outAttr)
                 if val is not None:
                     return val
         rootProt = self.getRootMProtocol()
-        return rootProt.averageSubtomogram.get() if speciesIdx == 1 else rootProt.averageSubtomogram2.get()
+        return self._getSpeciesAttr(rootProt, 'averageSubtomogram', speciesIdx)
 
     def getRefMask(self, speciesIdx=1):
         if self.inputFromMProtocol.get():
             mPrevProt = self.inputToMProtocol.get()
-            outAttr = OUTPUT_MASK_SUBTOMOGRAM if speciesIdx == 1 else OUTPUT_MASK_SUBTOMOGRAM_2
+            outAttr = OUTPUT_MASK_SUBTOMOGRAM if speciesIdx == 1 else f"{OUTPUT_MASK_SUBTOMOGRAM}{speciesIdx}"
             if mPrevProt is not None and hasattr(mPrevProt, outAttr):
                 val = getattr(mPrevProt, outAttr)
                 if val is not None:
                     return val
         rootProt = self.getRootMProtocol()
-        return rootProt.refMask.get() if speciesIdx == 1 else rootProt.refMask2.get()
+        return self._getSpeciesAttr(rootProt, 'refMask', speciesIdx)
 
     def getSpeciesDiameter(self, speciesIdx=1):
         rootProt = self.getRootMProtocol()
-        return rootProt.diameter.get() if speciesIdx == 1 else rootProt.diameter2.get()
+        return self._getSpeciesAttr(rootProt, 'diameter', speciesIdx)
 
     def getSpeciesSamplingRate(self, speciesIdx=1):
         rootProt = self.getRootMProtocol()
-        resample = rootProt.angpix_resample.get() if speciesIdx == 1 else rootProt.angpix_resample2.get()
+        resample = self._getSpeciesAttr(rootProt, 'angpix_resample', speciesIdx)
         if resample is not None:
             return float(resample)
         avgVol = self.getInputAverageSubtomogram(speciesIdx)
@@ -431,6 +539,7 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
     def _insertAllSteps(self):
         self.globalResolution = Float()
         self.globalResolution2 = Float()
+        self.multiSpeciesSummary = String("")
         inReParticles = self.getInputSetOfReParticles(1)
         inputTs = self.getInputSetTS()
 
@@ -464,9 +573,16 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
             self._insertFunctionStep(self.createSourcesStep, needsGPU=False)
             self._insertFunctionStep(self.createSpeciesStep, needsGPU=True)
             self._insertFunctionStep(self.checkSetup, needsGPU=True)
+            self._insertFunctionStep(self.refinementStep, needsGPU=True)
+        elif self.isMultiStateFromClass3D():
+            self._insertFunctionStep(self.prepareMDataStep, needsGPU=False)
+            if not self._getAdoptMDir():
+                self._insertFunctionStep(self.createMultiStateSpeciesStep, needsGPU=True)
+                self._insertFunctionStep(self.checkSetup, needsGPU=True)
+                self._insertFunctionStep(self.refinementStep, needsGPU=True)
         else:
             self._insertFunctionStep(self.prepareMDataStep, needsGPU=False)
-        self._insertFunctionStep(self.refinementStep, needsGPU=True)
+            self._insertFunctionStep(self.refinementStep, needsGPU=True)
         self._insertFunctionStep(self.createOutputStep, needsGPU=False)
         self._insertFunctionStep(self.closeOutputStep, needsGPU=False)
 
@@ -519,14 +635,35 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
                 self.warning(f"Could not update FolderProcessing in {currSettings}: {ex}")
 
         # 4. Copy M population/species directory (excluding heavy scratch/version dirs)
-        prevMDir = os.path.join(prevExtra, M_RESULT_FOLDER)
+        adoptMDir = self._getAdoptMDir()
         currMDir = os.path.join(currExtra, M_RESULT_FOLDER)
-        if os.path.isdir(prevMDir):
+        if adoptMDir and os.path.isdir(adoptMDir):
+            self.info(f">>> Adopting pre-computed Multi-Species M directory: {adoptMDir}")
             shutil.copytree(
-                prevMDir,
+                adoptMDir,
                 currMDir,
                 ignore=shutil.ignore_patterns('refinement_temp', 'versions')
             )
+            # Also refresh tilt-series XMLs if sibling warp_tiltseries exists alongside adopted m/
+            adoptTsDir = os.path.join(os.path.dirname(os.path.abspath(adoptMDir)), TILTSERIES_FOLDER)
+            if os.path.isdir(adoptTsDir):
+                for entry in os.listdir(adoptTsDir):
+                    if entry.endswith('.xml') or entry.endswith('.source'):
+                        shutil.copy2(os.path.join(adoptTsDir, entry), os.path.join(currTsDir, entry))
+        elif self.isMultiStateFromClass3D():
+            # Fresh population will be created by createMultiStateSpeciesStep from Class3D
+            for fn in os.listdir(currTsDir):
+                if fn.endswith('.source'):
+                    os.remove(os.path.join(currTsDir, fn))
+            pwutils.makePath(currMDir)
+        else:
+            prevMDir = os.path.join(prevExtra, M_RESULT_FOLDER)
+            if os.path.isdir(prevMDir):
+                shutil.copytree(
+                    prevMDir,
+                    currMDir,
+                    ignore=shutil.ignore_patterns('refinement_temp', 'versions')
+                )
 
     @staticmethod
     def _relionEulerToMatrix(rot, tilt, psi):
@@ -651,22 +788,21 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         outPath = self._getExtraPath()
         writer = convert50_tomo.Writer()
 
-        # Export Species 1 input particles (prefer exact RELION 5 pose/coord composition for M)
-        inReParticles = self.getInputSetOfReParticles(1)
-        sp1Star = os.path.join(outPath, IN_PARTICLES_STAR)
-        if not self._exportRelionParticlesForM(inReParticles, sp1Star):
-            writer.pseudoSubtomograms2Star(inReParticles, outPath, isWarp=True)
-
-        # Export Species 2 input particles (if multi-species enabled)
-        if self.isSpecies2Enabled():
-            inReParticles2 = self.getInputSetOfReParticles(2)
-            sp2Star = os.path.join(outPath, IN_PARTICLES_SPECIES2_STAR)
-            if not self._exportRelionParticlesForM(inReParticles2, sp2Star):
-                sp2TmpDir = self._getExtraPath('species2_tmp')
-                pwutils.makePath(sp2TmpDir)
-                writer.pseudoSubtomograms2Star(inReParticles2, sp2TmpDir, isWarp=True)
-                shutil.move(os.path.join(sp2TmpDir, IN_PARTICLES_STAR), sp2Star)
-                pwutils.cleanPath(sp2TmpDir)
+        # Export input particles for Species 1..N (prefer exact RELION 5 pose/coord composition for M)
+        nSpecies = self.getNumSpecies()
+        for spIdx in range(1, nSpecies + 1):
+            inRe = self.getInputSetOfReParticles(spIdx)
+            starName = IN_PARTICLES_STAR if spIdx == 1 else f"inParticles_species{spIdx}.star"
+            spStar = os.path.join(outPath, starName)
+            if not self._exportRelionParticlesForM(inRe, spStar):
+                if spIdx == 1:
+                    writer.pseudoSubtomograms2Star(inRe, outPath, isWarp=True)
+                else:
+                    tmpDir = self._getExtraPath(f'species{spIdx}_tmp')
+                    pwutils.makePath(tmpDir)
+                    writer.pseudoSubtomograms2Star(inRe, tmpDir, isWarp=True)
+                    shutil.move(os.path.join(tmpDir, IN_PARTICLES_STAR), spStar)
+                    pwutils.cleanPath(tmpDir)
 
         inputTs = self.getInputSetTS()
         tsSr = self._getSamplingRateFloat(inputTs)
@@ -749,31 +885,149 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
 
     def createSpeciesStep(self):
         extraPath = self._getExtraPath()
-        self.info(">>> Creating Species 1...")
-        self._createSingleSpecies(
-            name=SPECIES1_NAME,
-            avgVol=self.averageSubtomogram.get(),
-            refMask=self.refMask.get(),
-            particlesStar=os.path.join(extraPath, IN_PARTICLES_STAR),
-            diameter=self.diameter.get(),
-            symmetry=self.symmetry.get(),
-            temporalSamples=self.temporal_samples.get(),
-            angpixResample=self.angpix_resample.get(),
-            lowpass=self.lowpass.get(),
-        )
-        if self.isSpecies2Enabled():
-            self.info(">>> Creating Species 2 (Multi-Species)...")
+        nSpecies = self.getNumSpecies()
+        for spIdx in range(1, nSpecies + 1):
+            spName = SPECIES1_NAME if spIdx == 1 else f"processing_species{spIdx}"
+            starName = IN_PARTICLES_STAR if spIdx == 1 else f"inParticles_species{spIdx}.star"
+            self.info(f">>> Creating Species {spIdx}/{nSpecies} ({spName})...")
             self._createSingleSpecies(
-                name=SPECIES2_NAME,
-                avgVol=self.averageSubtomogram2.get(),
-                refMask=self.refMask2.get(),
-                particlesStar=os.path.join(extraPath, IN_PARTICLES_SPECIES2_STAR),
-                diameter=self.diameter2.get(),
-                symmetry=self.symmetry2.get(),
-                temporalSamples=self.temporal_samples2.get(),
-                angpixResample=self.angpix_resample2.get(),
-                lowpass=self.lowpass2.get(),
+                name=spName,
+                avgVol=self._getSpeciesAttr(self, 'averageSubtomogram', spIdx),
+                refMask=self._getSpeciesAttr(self, 'refMask', spIdx),
+                particlesStar=os.path.join(extraPath, starName),
+                diameter=self._getSpeciesAttr(self, 'diameter', spIdx),
+                symmetry=self._getSpeciesAttr(self, 'symmetry', spIdx) or 'C1',
+                temporalSamples=self._getSpeciesAttr(self, 'temporal_samples', spIdx) or 1,
+                angpixResample=self._getSpeciesAttr(self, 'angpix_resample', spIdx),
+                lowpass=self._getSpeciesAttr(self, 'lowpass', spIdx),
             )
+
+    def createMultiStateSpeciesStep(self):
+        """
+        Split particles from class3DProtocol (_it*_data.star) into N populated classes
+        (>= minParticlesPerState), match each class to exact parent M particles via 3D
+        coordinate KD-tree, and create one M species per state in a shared population.
+        """
+        import starfile
+        import pandas as pd
+        from scipy.spatial import cKDTree
+
+        currExtra = os.path.abspath(self._getExtraPath())
+        mDir = os.path.join(currExtra, M_RESULT_FOLDER)
+        popPath = os.path.join(mDir, 'processing.population')
+        settingFile = os.path.join(currExtra, TILTSERIE_SETTINGS)
+
+        # Create clean population + source pointing to this run's cloned warp_tiltseries
+        self.runProgram({"--directory": mDir, "--name": "processing"}, MTOOLS, CREATE_POPULATION)
+        self.runProgram({
+            "--name": "processing",
+            "--population": popPath,
+            "--processing_settings": settingFile,
+        }, MTOOLS, CREATE_SOURCES)
+
+        # Locate parent M species files (half1, half2, mask, particles.star)
+        mPrevProt = self.inputToMProtocol.get()
+        prevSpFolder = mPrevProt.getProcessingFolder(1)
+        parentH1 = sorted(glob.glob(os.path.join(prevSpFolder, '*_half1.mrc')))[0]
+        parentH2 = sorted(glob.glob(os.path.join(prevSpFolder, '*_half2.mrc')))[0]
+        parentMask = sorted(glob.glob(os.path.join(prevSpFolder, '*_mask.mrc')))[0]
+        parentPStar = sorted(glob.glob(os.path.join(prevSpFolder, '*_particles.star')))[0]
+        if self.stateMask.get() is not None:
+            parentMask = self.stateMask.get().getFileName()
+
+        # Locate final _it*_data.star in class3DProtocol
+        clsProt = self.class3DProtocol.get()
+        clsExtra = os.path.abspath(clsProt._getExtraPath())
+        dataStars = sorted(glob.glob(os.path.join(clsExtra, '_it*_data.star')))
+        if not dataStars:
+            raise FileNotFoundError(f"No _it*_data.star found in {clsExtra}")
+        dataStar = dataStars[-1]
+        self.info(f">>> Splitting multi-state classes from: {dataStar}")
+
+        dRel = starfile.read(dataStar)
+        pRel = dRel['particles'] if isinstance(dRel, dict) else dRel
+        dM = starfile.read(parentPStar)
+        pM = list(dM.values())[0] if isinstance(dM, dict) else dM
+        pM = pM.copy()
+
+        colSrc = 'wrpSourceName' if 'wrpSourceName' in pM.columns else '_wrpSourceName'
+        colX = 'wrpCoordinateX1' if 'wrpCoordinateX1' in pM.columns else '_wrpCoordinateX1'
+        colY = 'wrpCoordinateY1' if 'wrpCoordinateY1' in pM.columns else '_wrpCoordinateY1'
+        colZ = 'wrpCoordinateZ1' if 'wrpCoordinateZ1' in pM.columns else '_wrpCoordinateZ1'
+        colRot = 'wrpAngleRot1' if 'wrpAngleRot1' in pM.columns else '_wrpAngleRot1'
+        colTilt = 'wrpAngleTilt1' if 'wrpAngleTilt1' in pM.columns else '_wrpAngleTilt1'
+        colPsi = 'wrpAnglePsi1' if 'wrpAnglePsi1' in pM.columns else '_wrpAnglePsi1'
+        colSub = 'wrpRandomSubset' if 'wrpRandomSubset' in pM.columns else '_wrpRandomSubset'
+        pM['_tomo_base'] = pM[colSrc].astype(str).str.replace('.tomostar', '', regex=False)
+
+        tsSr = self._getSamplingRateFloat(self.getInputSetTS())
+        spSr = self.getSpeciesSamplingRate(1)
+        nx, ny, nz = float(self.x_dimension.get()), float(self.y_dimension.get()), float(self.tomo_thickness.get())
+        minN = int(self.minParticlesPerState.get() or 500)
+        rootProt = self.getRootMProtocol()
+        diam = rootProt.diameter.get() or 320
+        sym = rootProt.symmetry.get() or 'C1'
+        lp = self.stateLowpass.get() if self.stateLowpass.get() is not None else 18.0
+
+        counts = pRel['rlnClassNumber'].astype(int).value_counts().sort_index()
+        created = 0
+        for clsId, nPart in counts.items():
+            if int(nPart) < minN:
+                self.info(f"  Skipping Class {clsId}: N={int(nPart)} < {minN}")
+                continue
+            pSel = pRel[pRel['rlnClassNumber'].astype(int) == int(clsId)]
+            matched = []
+            for tName, grp in pSel.groupby('rlnTomoName'):
+                tBase = str(tName).replace('.tomostar', '')
+                mSub = pM[pM['_tomo_base'] == tBase]
+                if len(mSub) == 0:
+                    continue
+                tree = cKDTree(mSub[[colX, colY, colZ]].to_numpy(dtype=np.float64))
+                rx = grp['rlnCenteredCoordinateXAngst'].to_numpy(dtype=np.float64) + (nx * tsSr) / 2.0
+                ry = grp['rlnCenteredCoordinateYAngst'].to_numpy(dtype=np.float64) + (ny * tsSr) / 2.0
+                rz = grp['rlnCenteredCoordinateZAngst'].to_numpy(dtype=np.float64) + (nz * tsSr) / 2.0
+                _, idxs = tree.query(np.column_stack([rx, ry, rz]), k=1)
+                matched.append(mSub.iloc[idxs])
+            if not matched:
+                continue
+            mKeep = pd.concat(matched, ignore_index=True)
+            spName = f"state_class{int(clsId):02d}"
+            outStar = os.path.join(currExtra, f"{spName}_for_m.star")
+            starfile.write(pd.DataFrame({
+                'rlnMicrographName': mKeep[colSrc].astype(str),
+                'rlnCoordinateX': mKeep[colX].astype(float) / tsSr,
+                'rlnCoordinateY': mKeep[colY].astype(float) / tsSr,
+                'rlnCoordinateZ': mKeep[colZ].astype(float) / tsSr,
+                'rlnAngleRot': mKeep[colRot].astype(float),
+                'rlnAngleTilt': mKeep[colTilt].astype(float),
+                'rlnAnglePsi': mKeep[colPsi].astype(float),
+                'rlnRandomSubset': mKeep[colSub].astype(int),
+            }), outStar, overwrite=True)
+
+            self.info(f">>> Creating Multi-State Species {spName} (Class {clsId}, N={len(mKeep)})...")
+            argsDict = {
+                "--population": popPath,
+                "--name": spName,
+                "--diameter": diam,
+                "--sym": sym,
+                "--temporal_samples": 1,
+                "--half1": parentH1,
+                "--half2": parentH2,
+                "--mask": parentMask,
+                "--angpix_resample": spSr,
+                "--lowpass": lp,
+                "--particles_relion": outStar,
+                "--angpix_coords": tsSr,
+                "--angpix_shifts": tsSr,
+            }
+            self.runProgram(argsDict, MTOOLS, CREATE_SPECIES, othersCmds='--ignore_unmatched')
+            if not glob.glob(os.path.join(mDir, 'species', f'{spName}_*', '*.species')):
+                raise RuntimeError(f"MTools create_species failed for {spName}")
+            created += 1
+
+        if created == 0:
+            raise RuntimeError(f"No classes had >= {minN} particles in {dataStar}")
+        self.info(f">>> Created {created} multi-state M species for joint refinement!")
 
     def checkSetup(self):
         populationPath = os.path.join(self._getExtraPath(M_RESULT_FOLDER))
@@ -1025,20 +1279,89 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         for ts in inputTs.iterItems(iterate=False):
             self.createOutputCTF(ts)
 
-        # Species 1 outputs
-        self.createOutputAverage(speciesIdx=1)
-        self.createOutputMask(speciesIdx=1)
-        self.createOutputFSC(speciesIdx=1)
-        if self.export_particles.get():
-            self.createOutputParticles(speciesIdx=1)
+        if self.isMultiStateFromClass3D():
+            self.createDynamicSpeciesOutputs()
+            return
 
-        # Species 2 outputs (multi-species)
-        if self.isSpecies2Enabled():
-            self.createOutputAverage(speciesIdx=2)
-            self.createOutputMask(speciesIdx=2)
-            self.createOutputFSC(speciesIdx=2)
+        nSpecies = self.getNumSpecies()
+        resList = []
+        for spIdx in range(1, nSpecies + 1):
+            res = self.createOutputAverage(speciesIdx=spIdx)
+            self.createOutputMask(speciesIdx=spIdx)
+            self.createOutputFSC(speciesIdx=spIdx)
             if self.export_particles.get():
-                self.createOutputParticles(speciesIdx=2)
+                self.createOutputParticles(speciesIdx=spIdx)
+            if res is not None:
+                resList.append({"name": f"Species {spIdx}", "res": float(res)})
+        if len(resList) > 2:
+            self.multiSpeciesSummary.set(json.dumps(resList))
+
+    def createDynamicSpeciesOutputs(self):
+        """Register every refined species found under extra/m/species/*/*.species in Scipion."""
+        mFolder = self._getExtraPath(M_RESULT_FOLDER)
+        speciesRoot = os.path.join(mFolder, SPECIES_FOLDER)
+        spFiles = sorted(glob.glob(os.path.join(speciesRoot, '*', '*.species')))
+        if not spFiles:
+            raise FileNotFoundError(f"No .species files found under {speciesRoot}")
+
+        sr = self.getSpeciesSamplingRate(1)
+        summaryEntries = []
+        for idx, spXml in enumerate(spFiles, start=1):
+            spDir = os.path.dirname(spXml)
+            baseName = os.path.splitext(os.path.basename(spXml))[0]
+            cleanTag = re.sub(r'[^A-Za-z0-9_]+', '_', baseName).strip('_') or f"species{idx}"
+
+            filtSrc = os.path.join(spDir, f"{baseName}_filt.mrc")
+            h1Src = os.path.join(spDir, f"{baseName}_half1.mrc")
+            h2Src = os.path.join(spDir, f"{baseName}_half2.mrc")
+            maskSrc = os.path.join(spDir, f"{baseName}_mask.mrc")
+            fscSrc = os.path.join(spDir, f"{baseName}_fsc.star")
+
+            volName = self._getPath(f"{cleanTag}_filt.mrc")
+            h1Name = self._getPath(f"{cleanTag}_half1.mrc")
+            h2Name = self._getPath(f"{cleanTag}_half2.mrc")
+            pwutils.copyFile(filtSrc, volName)
+            pwutils.copyFile(h1Src, h1Name)
+            pwutils.copyFile(h2Src, h2Name)
+            fixVolume(volName)
+            fixVolume(h1Name)
+            fixVolume(h2Name)
+
+            vol = AverageSubTomogram()
+            vol.setFileName(volName)
+            vol.setSamplingRate(sr)
+            vol.setHalfMaps([h1Name, h2Name])
+            outAvgName = f"{OUPUT_AVERAGE_SUBTOMOGRAM}_{cleanTag}"
+            self._defineOutputs(**{outAvgName: vol})
+
+            if os.path.exists(maskSrc):
+                maskName = self._getPath(f"{cleanTag}_mask.mrc")
+                pwutils.copyFile(maskSrc, maskName)
+                fixVolume(maskName)
+                volMask = VolumeMask()
+                volMask.setFileName(maskName)
+                volMask.setSamplingRate(sr)
+                self._defineOutputs(**{f"{OUTPUT_MASK_SUBTOMOGRAM}_{cleanTag}": volMask})
+
+            res = extractGlobalResolution(spXml)
+            if idx == 1 and res is not None:
+                self.globalResolution.set(res)
+            elif idx == 2 and res is not None:
+                self.globalResolution2.set(res)
+            if res is not None:
+                summaryEntries.append({"name": baseName, "res": float(res)})
+
+            if os.path.exists(fscSrc):
+                self._writeFSCOutput(
+                    fscSrc,
+                    fscSqlite=self._getPath(f"fscs_{cleanTag}.sqlite"),
+                    outName=f"{OUTPUT_FSC}_{cleanTag}",
+                    resVal=res,
+                )
+
+        if summaryEntries:
+            self.multiSpeciesSummary.set(json.dumps(summaryEntries))
+            self._store(self)
 
     def _speciesConfig(self, speciesIdx=1):
         if speciesIdx == 1:
@@ -1060,23 +1383,24 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
                 'relionFolder': RELION_FOLDER,
                 'sqliteTemplate': 'pseudosubtomograms%s.sqlite',
             }
+        spName = f"processing_species{speciesIdx}"
         return {
-            'pattern': MATCHING_PROCESSING_SPECIES2_PATTERN,
-            'avgFile': PROCESSING_SPECIES2_AVERAGE,
-            'half1File': PROCESSING_SPECIES2_HALF1,
-            'half2File': PROCESSING_SPECIES2_HALF2,
-            'maskFile': PROCESSING_SPECIES2_MASK,
-            'particlesFile': PROCESSING_SPECIES2_PARTICLES,
-            'speciesFile': PROCESSING_SPECIES2_SPECIES,
-            'fscFile': PROCESSING_SPECIES2_FSC,
-            'outAvg': OUTPUT_AVERAGE_SUBTOMOGRAM_2,
-            'outMask': OUTPUT_MASK_SUBTOMOGRAM_2,
-            'outParticles': OUTPUT_RELION_PARTICLES_2,
-            'outFsc': OUTPUT_FSC_2,
-            'fscSqlite': 'fscs_species2.sqlite',
-            'matchingFolder': MATCHING_FOLDER_2,
-            'relionFolder': RELION_FOLDER_2,
-            'sqliteTemplate': 'pseudosubtomograms_species2%s.sqlite',
+            'pattern': f"{spName}_*",
+            'avgFile': f"{spName}_filt.mrc",
+            'half1File': f"{spName}_half1.mrc",
+            'half2File': f"{spName}_half2.mrc",
+            'maskFile': f"{spName}_mask.mrc",
+            'particlesFile': f"{spName}_particles.star",
+            'speciesFile': f"{spName}.species",
+            'fscFile': f"{spName}_fsc.star",
+            'outAvg': f"{OUPUT_AVERAGE_SUBTOMOGRAM}{speciesIdx}",
+            'outMask': f"{OUTPUT_MASK_SUBTOMOGRAM}{speciesIdx}",
+            'outParticles': f"{OUTPUT_RELION_PARTICLES}{speciesIdx}",
+            'outFsc': f"{OUTPUT_FSC}{speciesIdx}",
+            'fscSqlite': f"fscs_species{speciesIdx}.sqlite",
+            'matchingFolder': f"matching_species{speciesIdx}",
+            'relionFolder': f"relion_species{speciesIdx}",
+            'sqliteTemplate': f"pseudosubtomograms_species{speciesIdx}%s.sqlite",
         }
 
     def createOutputParticles(self, speciesIdx=1):
@@ -1225,8 +1549,9 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         if res is not None:
             if speciesIdx == 1:
                 self.globalResolution.set(res)
-            else:
+            elif speciesIdx == 2:
                 self.globalResolution2.set(res)
+        return res
 
     def createOutputMask(self, speciesIdx=1):
         cfg = self._speciesConfig(speciesIdx)
@@ -1254,7 +1579,11 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         if not os.path.exists(fscStarPath):
             self.warning(f"M FSC STAR file not found: {fscStarPath}")
             return
+        resObj = self.globalResolution if speciesIdx == 1 else (self.globalResolution2 if speciesIdx == 2 else None)
+        resVal = resObj.get() if resObj is not None else None
+        self._writeFSCOutput(fscStarPath, self._getPath(cfg['fscSqlite']), cfg['outFsc'], resVal)
 
+    def _writeFSCOutput(self, fscStarPath, fscSqlite, outName, resVal=None):
         cols = {}
         freqs = []
         curves = {
@@ -1281,8 +1610,8 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
                     freq = 0.0
                 else:
                     try:
-                        resVal = float(resTok)
-                        freq = 1.0 / resVal if resVal > 0 else 0.0
+                        resValF = float(resTok)
+                        freq = 1.0 / resValF if resValF > 0 else 0.0
                     except ValueError:
                         continue
                 freqs.append(freq)
@@ -1296,13 +1625,10 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         if not freqs:
             return
 
-        fscSqlite = self._getPath(cfg['fscSqlite'])
         if os.path.exists(fscSqlite):
             os.remove(fscSqlite)
         fscSet = SetOfFSCs(filename=fscSqlite)
 
-        resObj = self.globalResolution if speciesIdx == 1 else self.globalResolution2
-        resVal = resObj.get() if resObj is not None else None
         resTag = f" ({resVal:.2f} Å)" if resVal else ""
 
         labelMap = [
@@ -1319,7 +1645,7 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
                 fscSet.append(fscObj)
 
         fscSet.write()
-        self._defineOutputs(**{cfg['outFsc']: fscSet})
+        self._defineOutputs(**{outName: fscSet})
 
     def getProcessingFolder(self, speciesIdx=1):
         cfg = self._speciesConfig(speciesIdx)
@@ -1406,31 +1732,27 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         if self.inputFromMProtocol.get():
             if self.inputToMProtocol.get() is None:
                 errors.append("Please select a previous M protocol to continue from.")
+            if self.isMultiStateFromClass3D():
+                if not self._getAdoptMDir() and self.class3DProtocol.get() is None:
+                    errors.append("Multi-State mode: please select a RELION 5 3D Classification protocol.")
         else:
             if self.inputSet.get() is None:
                 errors.append("Please provide an input SetOfTiltSeries.")
-            if self.inReParticles.get() is None:
-                errors.append("Please provide Relion pseudosubtomograms for Species 1.")
-            if self.averageSubtomogram.get() is None:
-                errors.append("Please provide a reference volume with half-maps for Species 1.")
-            elif not self.averageSubtomogram.get().hasHalfMaps():
-                errors.append("Species 1 reference volume must contain half-maps.")
-            if self.refMask.get() is None:
-                errors.append("Please provide a tight binary mask for Species 1.")
-            if self.diameter.get() is None or self.diameter.get() <= 0:
-                errors.append("Please provide a positive molecule diameter (Å) for Species 1.")
-
-            if self.enableSpecies2.get():
-                if self.inReParticles2.get() is None:
-                    errors.append("Species 2 enabled: please provide Relion pseudosubtomograms (Species 2).")
-                if self.averageSubtomogram2.get() is None:
-                    errors.append("Species 2 enabled: please provide a reference volume (Species 2).")
-                elif not self.averageSubtomogram2.get().hasHalfMaps():
-                    errors.append("Species 2 reference volume must contain half-maps.")
-                if self.refMask2.get() is None:
-                    errors.append("Species 2 enabled: please provide a tight binary mask (Species 2).")
-                if self.diameter2.get() is None or self.diameter2.get() <= 0:
-                    errors.append("Species 2 enabled: please provide a positive molecule diameter (Å).")
+            nSpecies = self.getNumSpecies()
+            for spIdx in range(1, nSpecies + 1):
+                tag = f"Species {spIdx}"
+                if self._getSpeciesAttr(self, 'inReParticles', spIdx) is None:
+                    errors.append(f"{tag}: please provide Relion pseudosubtomograms.")
+                avg = self._getSpeciesAttr(self, 'averageSubtomogram', spIdx)
+                if avg is None:
+                    errors.append(f"{tag}: please provide a reference volume with half-maps.")
+                elif not avg.hasHalfMaps():
+                    errors.append(f"{tag}: reference volume must contain half-maps.")
+                if self._getSpeciesAttr(self, 'refMask', spIdx) is None:
+                    errors.append(f"{tag}: please provide a tight binary mask.")
+                diam = self._getSpeciesAttr(self, 'diameter', spIdx)
+                if diam is None or diam <= 0:
+                    errors.append(f"{tag}: please provide a positive molecule diameter (Å).")
 
         imgWarp = (self.refine_imagewarp.get() or '').strip()
         if imgWarp:
@@ -1448,6 +1770,16 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
 
     def _summary(self):
         summary = []
+        msJson = getattr(self, 'multiSpeciesSummary', None)
+        msTxt = (msJson.get() or '').strip() if msJson is not None else ''
+        if msTxt:
+            try:
+                entries = json.loads(msTxt)
+                for e in entries:
+                    summary.append(f"* {e['name']} Global Resolution: {e['res']:.2f} Å")
+                return summary
+            except Exception:
+                pass
         if hasattr(self, 'globalResolution') and self.globalResolution.get() is not None:
             summary.append(f"* Species 1 Global Resolution: {self.globalResolution.get():.2f} Å")
         if hasattr(self, 'globalResolution2') and self.globalResolution2.get() is not None:
@@ -1455,8 +1787,9 @@ class ProtWarpMHigResolutionRefinement(ProtWarpBase):
         return summary
 
     def _cleanExtraFiles(self):
-        for idx in (1, 2):
-            folder = self.getProcessingFolder(idx)
-            if folder:
-                versionsFolder = os.path.join(folder, 'versions')
-                pwutils.cleanPath(versionsFolder)
+        speciesRoot = os.path.join(self._getExtraPath(M_RESULT_FOLDER), SPECIES_FOLDER)
+        if os.path.isdir(speciesRoot):
+            for spDir in glob.glob(os.path.join(speciesRoot, '*')):
+                versionsFolder = os.path.join(spDir, 'versions')
+                if os.path.exists(versionsFolder):
+                    pwutils.cleanPath(versionsFolder)
