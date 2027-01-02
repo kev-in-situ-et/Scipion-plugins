@@ -88,16 +88,6 @@ See each plugin's own `README.md` inside `plugins/<plugin-name>/` for **tested e
 
 ---
 
-## CLEM Tools (Standalone — Separate from Scipion)
-
-Standalone cryo-CLEM tools for **Thermo Fisher Aquilos 2** FIB milling that run in any standard Python/PyQt5 environment without Scipion:
-
-| Tool | Capabilities | Quick Start |
-| :--- | :--- | :--- |
-| **[`aquilos-iflm-fib-correlator`](clem_tools/aquilos-iflm-fib-correlator)** | Zero-fiducial 3×3 iFLM → Pre-Milling FIB & Final Polished Lamella 3D warping (`Scale`, `Pitch`, `Roll`, `Yaw` + automatic 81-slice `L385` carbon-foil plane), 3D PSF chromatic correction, `Cyan Holes` lattice overlay, `Place Lamella (200 nm)` white target line, and automatic Pre-Mill → Final lamella drift lock | See [`clem_tools/aquilos-iflm-fib-correlator/README.md`](clem_tools/aquilos-iflm-fib-correlator/README.md) |
-
----
-
 ## Original Software Documentation & References
 
 For full parameter explanations, tutorials, and theoretical background, please consult the original software documentation and cite the corresponding manuscripts:

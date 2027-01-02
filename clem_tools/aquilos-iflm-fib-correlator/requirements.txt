@@ -1,7 +1,0 @@
-numpy>=1.22
-scipy>=1.9
-scikit-image>=0.19
-tifffile>=2022.5
-Pillow>=9.0
-matplotlib>=3.6
-PyQt5>=5.15
